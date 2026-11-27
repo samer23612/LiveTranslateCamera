@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1013">
+<title>Live Translate Camera</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0E1013;--panel:rgba(10,12,14,.82);--ink:#F4F6F8;--mute:#8A949E;--soft:#A7B0B9;--line:#2E343A;--mint:#5EEAD4;--mintInk:#0B2E2A;--amber:#FBBF24;--red:#FF4D4F;--field:#1E2226}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#07080A;color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,select:focus-visible,a:focus-visible,label:focus-within{outline:2px solid var(--mint);outline-offset:2px}
+.display{font-family:'Space Grotesk',Inter,sans-serif}
+#app{position:relative;max-width:480px;height:100dvh;margin:0 auto;background:#22272D;overflow:hidden}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#22272D}
+#cam.mirror{transform:scaleX(-1)}
+.top{position:absolute;top:max(16px,env(safe-area-inset-top));left:14px;right:14px;display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:3}
+.pill{display:flex;align-items:center;gap:8px;background:rgba(10,12,14,.72);padding:0 14px;height:40px;border-radius:999px;font-size:14px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:#6F7881}
+.rec .dot{background:var(--red);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+#time{font-variant-numeric:tabular-nums}
+.icon{width:44px;height:44px;border-radius:50%;background:rgba(10,12,14,.72);display:flex;align-items:center;justify-content:center}
+.panel{position:absolute;left:12px;right:12px;bottom:calc(200px + env(safe-area-inset-bottom));background:var(--panel);border-radius:22px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;z-index:2;max-height:46%;overflow:hidden}
+.who{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--mint)}
+.who i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.who span:last-child{margin-left:auto;color:var(--mute);font-weight:500;letter-spacing:0}
+#prev{opacity:.55;display:flex;flex-direction:column;gap:2px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+#prev[hidden]{display:none}
+#prevTrans{font-size:15px}
+#liveOrig{font-size:13px;color:var(--soft);min-height:1em}
+#liveTrans{font-size:22px;font-weight:600;line-height:1.25;color:#fff}
+#liveTrans.wait{color:var(--mute);font-weight:500;font-size:17px}
+.caret{color:var(--mint);animation:blink 1s infinite}
+.controls{position:absolute;left:0;right:0;bottom:0;height:calc(188px + env(safe-area-inset-bottom));padding:18px 0 env(safe-area-inset-bottom);background:var(--bg);display:flex;flex-direction:column;align-items:center;gap:16px;z-index:3}
+.mode{font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--mint)}
+.row{display:flex;align-items:center;justify-content:space-between;width:min(300px,80%)}
+.side{width:52px;height:52px;border-radius:50%;background:#1F2328;display:flex;align-items:center;justify-content:center}
+.side[aria-pressed=true]{color:var(--mint)}.side[aria-pressed=false]{color:#6F7881}
+.side:disabled{opacity:.35;cursor:default}
+#recBtn{width:80px;height:80px;border-radius:50%;border:4px solid var(--ink);display:flex;align-items:center;justify-content:center}
+#recBtn span{width:58px;height:58px;border-radius:50%;background:var(--red);transition:all .2s}
+#recBtn.on span{width:30px;height:30px;border-radius:8px}
+.hint{font-size:12px;color:var(--mute);text-align:center;padding:0 16px}
+/* sheets */
+.sheet{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.45)}
+.sheet[hidden]{display:none}
+.card{background:#121417;border-radius:28px 28px 0 0;padding:12px 20px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:18px;max-height:92%;overflow:auto}
+.grab{width:40px;height:5px;border-radius:3px;background:#3A4148;align-self:center}
+.head{display:flex;align-items:center;justify-content:space-between}
+h1,h2{margin:0;font-family:'Space Grotesk',sans-serif;font-weight:600}
+h2{font-size:24px}
+.link{color:var(--mint);font-weight:600;padding:10px 4px}
+.pair{display:flex;align-items:flex-end;gap:10px}
+.pair label{flex:1;display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:600;letter-spacing:.05em;color:var(--mute)}
+select{appearance:none;background:var(--field);border:0;border-radius:14px;height:52px;padding:0 14px;font-size:16px;font-weight:600;color:var(--ink);width:100%}
+.swap{width:44px;height:44px;border-radius:50%;background:#2A2F35;color:var(--mint);display:flex;align-items:center;justify-content:center;flex:none;margin-bottom:4px}
+.sec{font-size:11px;font-weight:600;color:var(--mute);letter-spacing:.06em}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
+.tog b{display:block;font-weight:500;font-size:15px}.tog small{color:var(--mute);font-size:12px}
+.tog input{appearance:none;width:48px;height:28px;border-radius:14px;background:#3A4148;position:relative;flex:none;cursor:pointer;transition:background .2s}
+.tog input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#C9D0D6;transition:all .2s}
+.tog input:checked{background:var(--mint)}.tog input:checked::after{left:23px;background:var(--mintInk)}
+.engine{font-size:12px;color:var(--mute);background:var(--field);border-radius:12px;padding:10px 12px}
+/* review */
+#review{position:absolute;inset:0;z-index:12;background:#121417;display:flex;flex-direction:column}
+#review[hidden]{display:none}
+.rhead{display:flex;align-items:center;justify-content:space-between;padding:max(14px,env(safe-area-inset-top)) 12px 8px}
+.rhead div{text-align:center}.rhead small{display:block;color:var(--mute);font-size:12px}
+#clip{margin:4px 16px 0;border-radius:18px;background:#000;width:calc(100% - 32px);max-height:34vh;flex:none}
+.seg3{margin:14px 16px 0;background:var(--field);border-radius:12px;padding:4px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;flex:none}
+.seg3 button{height:36px;border-radius:9px;font-size:13px;font-weight:600;color:var(--soft)}
+.seg3 button[aria-pressed=true]{background:#343A41;color:#fff}
+#lines{flex:1;overflow:auto;padding:14px 20px;display:flex;flex-direction:column;gap:16px}
+.ln{display:flex;gap:12px}.ln time{font-size:12px;color:var(--mute);width:36px;flex:none;padding-top:2px;font-variant-numeric:tabular-nums}
+.ln p{margin:0;font-size:15px}.ln .o{font-size:13px;color:var(--soft)}
+.empty{color:var(--mute);font-size:14px;text-align:center;padding:30px 10px}
+.bar{padding:12px 16px calc(16px + env(safe-area-inset-bottom));background:var(--bg);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:none}
+.btn{height:50px;border-radius:14px;background:#23282D;font-size:14px;font-weight:600}
+.btn.primary{background:var(--mint);color:var(--mintInk)}
+/* start */
+#start{position:absolute;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;justify-content:center;padding:32px 28px;gap:20px}
+#start[hidden]{display:none}
+#start h1{font-size:40px;line-height:1.05}
+#start p{margin:0;color:var(--soft);max-width:34ch}
+.big{height:56px;border-radius:16px;background:var(--mint);color:var(--mintInk);font-weight:600;font-size:16px}
+.warn{font-size:13px;color:var(--amber)}
+.bracket{width:64px;height:64px;position:relative}
+.bracket i{position:absolute;width:20px;height:20px;border:3px solid var(--mint)}
+#toast{position:absolute;left:50%;top:80px;transform:translateX(-50%);background:#fff;color:#111;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;z-index:30;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <video id="cam" playsinline muted autoplay></video>
+
+  <div class="top">
+    <div class="pill" id="recPill"><span class="dot"></span><span id="time">LIVE</span></div>
+    <button class="pill" id="pairBtn" aria-label="Change languages"><span id="pSrc">ES</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg>
+      <span id="pDst">EN</span></button>
+    <button class="icon" id="gearBtn" aria-label="Translation settings">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+    </button>
+  </div>
+
+  <div class="panel" aria-live="polite">
+    <div id="prev" hidden>
+      <div class="who"><i></i><span>EARLIER</span></div>
+      <div id="prevTrans"></div>
+    </div>
+    <div class="who"><i></i><span id="whoLabel">SPEAKER · ES</span><span id="state">listening</span></div>
+    <div id="liveOrig"></div>
+    <div id="liveTrans" class="display wait">Listening…</div>
+  </div>
+
+  <div class="controls">
+    <div class="mode">TRANSLATE VIDEO</div>
+    <div class="row">
+      <button class="side" id="burnBtn" aria-pressed="true" aria-label="Burn captions into video">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10.5a2 2 0 1 0 0 3M16 10.5a2 2 0 1 0 0 3"/></svg>
+      </button>
+      <button id="recBtn" aria-label="Start recording"><span></span></button>
+      <button class="side" id="flipBtn" aria-label="Flip camera" aria-pressed="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M4 4v4h4M20 20v-4h-4"/></svg>
+      </button>
+    </div>
+    <div class="hint" id="hint">Captions saved with video</div>
+  </div>
+
+  <section class="sheet" id="sheet" hidden>
+    <div class="card" role="dialog" aria-label="Translation settings">
+      <div class="grab"></div>
+      <div class="head"><h2>Translate</h2><button class="link" id="doneBtn">Done</button></div>
+      <div class="pair">
+        <label>THEY SPEAK<select id="srcSel"></select></label>
+        <button class="swap" id="swapBtn" aria-label="Swap languages"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg></button>
+        <label>SHOW ME<select id="dstSel"></select></label>
+      </div>
+      <div class="sec">WHILE RECORDING</div>
+      <label class="tog"><span><b>Burn captions into video</b><small>Subtitles appear in the saved file</small></span><input type="checkbox" id="burnTog"></label>
+      <label class="tog"><span><b>Speak translation aloud</b><small>Use with headphones, or the mic may hear it</small></span><input type="checkbox" id="speakTog"></label>
+      <div class="engine" id="engine">Translation engine: checking…</div>
+    </div>
+  </section>
+
+  <section id="review" hidden>
+    <div class="rhead">
+      <button class="icon" id="backBtn" aria-label="Back to camera"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div><b class="display">Your clip</b><small id="rMeta"></small></div>
+      <span style="width:44px"></span>
+    </div>
+    <video id="clip" controls playsinline></video>
+    <div class="seg3" role="group" aria-label="Transcript view">
+      <button data-v="o" aria-pressed="false">Original</button>
+      <button data-v="t" aria-pressed="false">Translation</button>
+      <button data-v="b" aria-pressed="true">Both</button>
+    </div>
+    <div id="lines"></div>
+    <div class="bar">
+      <button class="btn primary" id="saveBtn" style="grid-column:1/-1">Save video</button>
+      <button class="btn" id="srtBtn">Export .srt</button>
+      <button class="btn" id="copyBtn">Copy transcript</button>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="bracket" aria-hidden="true"><i style="top:0;left:0;border-right:0;border-bottom:0;border-radius:8px 0 0 0"></i><i style="top:0;right:0;border-left:0;border-bottom:0;border-radius:0 8px 0 0"></i><i style="bottom:0;left:0;border-right:0;border-top:0;border-radius:0 0 0 8px"></i><i style="bottom:0;right:0;border-left:0;border-top:0;border-radius:0 0 8px 0"></i></div>
+    <h1>Live Translate Camera</h1>
+    <p>Point your camera at someone talking. Their words are translated on screen as they speak, and the subtitles are saved into your video.</p>
+    <button class="big" id="goBtn">Start camera</button>
+    <div class="hint" id="startHint" style="text-align:left;padding:0">You'll be asked to allow the camera and microphone. Works best in Chrome or Edge.</div>
+    <div class="warn" id="warn"></div>
+  </section>
+
+  <div id="toast" role="status"></div>
+</div>
+
+<script>
+{
+const LANGS=[
+ ['English','en-US','en','en'],['Spanish','es-ES','es','es'],['French','fr-FR','fr','fr'],['German','de-DE','de','de'],
+ ['Italian','it-IT','it','it'],['Portuguese','pt-BR','pt','pt-BR'],['Chinese (Mandarin)','zh-CN','zh','zh-CN'],['Japanese','ja-JP','ja','ja'],
+ ['Korean','ko-KR','ko','ko'],['Arabic','ar-SA','ar','ar'],['Hindi','hi-IN','hi','hi'],['Russian','ru-RU','ru','ru'],
+ ['Vietnamese','vi-VN','vi','vi'],['Thai','th-TH','th','th'],['Turkish','tr-TR','tr','tr'],['Indonesian','id-ID','id','id'],
+ ['Filipino','fil-PH','fil','tl'],['Polish','pl-PL','pl','pl'],['Dutch','nl-NL','nl','nl'],['Ukrainian','uk-UA','uk','uk']
+].map(([name,rec,tr,mm])=>({name,rec,tr,mm}));
+const L=code=>LANGS.find(l=>l.rec===code)||LANGS[0];
+const $=s=>document.querySelector(s);
+const st={src:'es-ES',dst:'en-US',burn:true,speak:false,facing:'user'};
+try{Object.assign(st,JSON.parse(localStorage.getItem('ltc')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('ltc',JSON.stringify(st))}catch(e){}};
+
+let stream=null,rec=null,listening=false,recording=false,mr=null,chunks=[],recStart=0,timer=null,raf=0;
+let segs=[],live={orig:'',trans:''},last={trans:'',at:0},view='b',clipUrl='',clipExt='webm',clipDur=0;
+let clipBlob=null,micStream=null,starting=false;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const NATIVE=!!window.AndroidSpeech;
+const mlCode=l=>l.tr==='fil'?'tl':l.tr;
+const nWait=new Map();let nId=0;
+window.onNativeTranslate=(id,text,err)=>{const f=nWait.get(id);if(f){nWait.delete(id);f(err?null:text)}};
+window.onNativeModel=s=>{if(s==='downloading')toast('Downloading language pack (one time)…');else if(s==='ready')toast('Language pack ready')};
+function nativeTranslate(text,s,d){return new Promise(res=>{const id=++nId;nWait.set(id,res);setTimeout(()=>{if(nWait.has(id)){nWait.delete(id);res(null)}},60000);try{AndroidTranslate.translate(id,text,s,d)}catch(e){nWait.delete(id);res(null)}})}
+const ML_ENGINE='on-device (ML Kit), private and offline after the first download';
+window.onNativeSpeech=(type,text)=>{
+  if(type==='partial')onInterim(text);
+  else if(type==='final')onFinal(text);
+  else if(type==='state')$('#state').textContent='live';
+  else if(type==='error'){const m={permission:'Microphone permission is off',language:'Speech for this language isn\'t installed on this phone',network:'Speech recognition needs internet',audio:'Microphone is busy'};$('#state').textContent=m[text]?'paused':'retrying';if(m[text])toast(m[text])}
+};
+
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2200)}
+
+/* ---------- translation ---------- */
+const cache=new Map(),translators={};let engine='';
+function setEngine(e){engine=e;$('#engine').textContent='Translation engine: '+e}
+async function translate(text){
+  text=text.trim();if(!text)return '';
+  const s=L(st.src),d=L(st.dst);
+  if(s.tr===d.tr)return text;
+  const k=s.tr+'|'+d.tr+'|'+text;if(cache.has(k))return cache.get(k);
+  let out=null;
+  if(window.AndroidTranslate){const r=await nativeTranslate(text,mlCode(s),mlCode(d));if(r!=null){out=r;setEngine(ML_ENGINE)}}
+  try{
+    if(out==null&&'Translator' in self){
+      const pk=s.tr+'>'+d.tr;let t=translators[pk];
+      if(t===undefined){
+        const a=await Translator.availability({sourceLanguage:s.tr,targetLanguage:d.tr});
+        t=translators[pk]=a==='unavailable'?null:await Translator.create({sourceLanguage:s.tr,targetLanguage:d.tr});
+      }
+      if(t){out=await t.translate(text);setEngine('on-device (built into Chrome), private and offline-capable')}
+    }
+  }catch(e){}
+  if(out==null){
+    try{
+      const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(text.slice(0,480))+'&langpair='+s.mm+'|'+d.mm);
+      const j=await r.json();
+      if(j&&j.responseData&&String(j.responseStatus)==='200'){out=j.responseData.translatedText;setEngine('online (MyMemory free service; text leaves your device)')}
+    }catch(e){}
+  }
+  if(out==null){setEngine('unavailable — check your internet connection');return ''}
+  cache.set(k,out);return out;
+}
+async function warmTranslator(){
+  const s=L(st.src),d=L(st.dst);
+  if(window.AndroidTranslate){if(s.tr!==d.tr)nativeTranslate('Hello',mlCode(s),mlCode(d)).then(r=>{if(r!=null)setEngine(ML_ENGINE)});else setEngine(ML_ENGINE);return}
+  if(!('Translator' in self)||s.tr===d.tr){setEngine('online (MyMemory free service; text leaves your device)');return}
+  try{const pk=s.tr+'>'+d.tr;if(translators[pk]===undefined){const a=await Translator.availability({sourceLanguage:s.tr,targetLanguage:d.tr});
+    if(a!=='unavailable'){if(a!=='available')toast('Downloading language pack…');translators[pk]=await Translator.create({sourceLanguage:s.tr,targetLanguage:d.tr});setEngine('on-device (built into Chrome), private and offline-capable')}
+    else{translators[pk]=null;setEngine('online (MyMemory free service; text leaves your device)')}}}catch(e){}
+}
+
+/* ---------- captions ---------- */
+let iSeq=0,iTimer=0;
+function renderPanel(){
+  $('#whoLabel').textContent='SPEAKER · '+L(st.src).tr.toUpperCase();
+  $('#liveOrig').textContent=live.orig;
+  const lt=$('#liveTrans');
+  if(live.trans){lt.classList.remove('wait');lt.textContent=live.trans;if(live.orig){const c=document.createElement('span');c.className='caret';c.textContent='▍';lt.append(c)}}
+  else if(!live.orig){lt.classList.add('wait');lt.textContent='Listening for '+L(st.src).name+'…'}
+  $('#prev').hidden=!last.trans||!live.orig;
+  $('#prevTrans').textContent=last.trans;
+}
+function onInterim(text){
+  live.orig=text;renderPanel();
+  clearTimeout(iTimer);if(!text)return;
+  const my=++iSeq;
+  iTimer=setTimeout(async()=>{const t=await translate(text);if(my===iSeq&&live.orig){live.trans=t;renderPanel()}},engine.startsWith('on-device')?250:800);
+}
+async function onFinal(text){
+  text=text.trim();if(!text)return;
+  iSeq++;clearTimeout(iTimer);
+  const seg={t:recording?(performance.now()-recStart)/1000:null,orig:text,trans:''};
+  if(recording)segs.push(seg);
+  live={orig:'',trans:''};
+  const t=await translate(text);
+  seg.trans=t;last={trans:t||text,at:performance.now()};
+  if(!live.orig){live.trans=last.trans;}
+  renderPanel();
+  if(!$('#review').hidden)renderReview();
+  if(st.speak&&t){if(NATIVE){try{AndroidSpeech.speak(t,st.dst)}catch(e){}}else if('speechSynthesis' in window){const u=new SpeechSynthesisUtterance(t);u.lang=st.dst;speechSynthesis.speak(u)}}
+}
+function startRec(){
+  if(NATIVE){listening=true;try{AndroidSpeech.start(st.src)}catch(e){}$('#state').textContent='live';return}
+  if(!SR){$('#state').textContent='no speech support';return}
+  rec=new SR();rec.lang=st.src;rec.continuous=true;rec.interimResults=true;
+  rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)onFinal(r[0].transcript);else interim+=r[0].transcript}if(interim)onInterim(interim)};
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){listening=false;$('#state').textContent='mic blocked';toast('Speech recognition was blocked')}else if(e.error==='network'){$('#state').textContent='offline';}};
+  rec.onend=()=>{if(listening)setTimeout(()=>{try{rec.start()}catch(e){}},150)};
+  listening=true;try{rec.start();$('#state').textContent='live'}catch(e){}
+}
+function restartRec(){listening=false;try{rec&&rec.abort()}catch(e){}live={orig:'',trans:''};renderPanel();setTimeout(startRec,250)}
+
+/* ---------- camera ---------- */
+async function openCamera(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  /* video only here: the microphone stays free for speech recognition until you record */
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:st.facing,width:{ideal:1280},height:{ideal:720}}});
+  const v=$('#cam');v.srcObject=stream;v.classList.toggle('mirror',st.facing==='user');await v.play().catch(()=>{});
+}
+$('#goBtn').onclick=async()=>{
+  $('#warn').textContent='';
+  try{await openCamera()}catch(e){$('#warn').textContent='Camera or microphone was blocked. Allow access in your browser\'s address bar, then try again. (On a phone the page must be opened over https.)';return}
+  $('#start').hidden=true;warmTranslator();startRec();renderPanel();
+};
+if(NATIVE)$('#startHint').textContent='You\'ll be asked to allow the camera and microphone. Each language pack downloads once, then translation works offline.';
+if(!SR&&!NATIVE)$('#warn').textContent='This browser has no built-in speech recognition. Use Chrome or Edge for live translation.';
+if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)$('#warn').textContent='Camera access isn\'t available here. Open this page over https or from a file in Chrome.';
+
+$('#flipBtn').onclick=async()=>{if(recording)return;st.facing=st.facing==='user'?'environment':'user';save();try{await openCamera()}catch(e){toast('Could not switch camera')}};
+
+/* ---------- recording ---------- */
+function captionText(){if(live.trans)return live.trans;if(last.trans&&performance.now()-last.at<5000)return last.trans;return ''}
+function wrap(ctx,text,maxW){
+  const toks=/\s/.test(text)?text.split(/(\s+)/):[...text];const lines=[];let line='';
+  for(const tk of toks){const test=line+tk;if(ctx.measureText(test).width>maxW&&line.trim()){lines.push(line.trim());line=tk.trimStart()}else line=test}
+  if(line.trim())lines.push(line.trim());return lines.slice(-2);
+}
+function drawCaption(ctx,text,W,H){
+  const fs=Math.max(18,Math.round(Math.min(W,H)*0.055));ctx.font='600 '+fs+'px Inter, system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  const lines=wrap(ctx,text,W*0.84),lh=fs*1.3,pad=fs*0.5;
+  const bw=Math.max(...lines.map(l=>ctx.measureText(l).width))+pad*2,bh=lines.length*lh+pad;
+  const y=H-bh-H*0.07,x=(W-bw)/2;
+  ctx.fillStyle='rgba(0,0,0,0.72)';ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,bw,bh,fs*0.35):ctx.rect(x,y,bw,bh);ctx.fill();
+  ctx.fillStyle='#fff';lines.forEach((l,i)=>ctx.fillText(l,W/2,y+pad/2+lh*(i+0.5)));
+}
+async function startRecording(){
+  if(starting)return;starting=true;
+  micStream=null;
+  try{micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){toast('Recording without sound (mic unavailable)')}
+  starting=false;
+  const v=$('#cam');const c=document.createElement('canvas');c.width=v.videoWidth||1280;c.height=v.videoHeight||720;const ctx=c.getContext('2d');
+  const draw=()=>{ctx.drawImage(v,0,0,c.width,c.height);if(st.burn){const t=captionText();if(t)drawCaption(ctx,t,c.width,c.height)}raf=requestAnimationFrame(draw)};draw();
+  const cs=c.captureStream(30);if(micStream)micStream.getAudioTracks().forEach(t=>cs.addTrack(t));
+  const mime=['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
+  try{mr=new MediaRecorder(cs,mime?{mimeType:mime,videoBitsPerSecond:4e6}:{})}catch(e){toast('Recording isn\'t supported in this browser');cancelAnimationFrame(raf);return}
+  chunks=[];segs=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};mr.onstop=finishRecording;
+  mr.start(1000);recording=true;recStart=performance.now();
+  $('#recBtn').classList.add('on');$('#recBtn').setAttribute('aria-label','Stop recording');$('#recPill').classList.add('rec');$('#flipBtn').disabled=true;
+  const tick=()=>{const s=Math.floor((performance.now()-recStart)/1000);$('#time').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};tick();timer=setInterval(tick,500);
+}
+function stopRecording(){if(!mr)return;clipDur=(performance.now()-recStart)/1000;recording=false;clearInterval(timer);mr.stop();
+  $('#recBtn').classList.remove('on');$('#recBtn').setAttribute('aria-label','Start recording');$('#recPill').classList.remove('rec');$('#time').textContent='LIVE';$('#flipBtn').disabled=false}
+function finishRecording(){
+  cancelAnimationFrame(raf);
+  if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null}
+  const type=(mr.mimeType||'video/webm').split(';')[0];clipExt=type.includes('mp4')?'mp4':'webm';
+  if(clipUrl)URL.revokeObjectURL(clipUrl);clipBlob=new Blob(chunks,{type});clipUrl=URL.createObjectURL(clipBlob);
+  $('#clip').src=clipUrl;$('#rMeta').textContent=fmtShort(clipDur)+' · '+L(st.src).name+' → '+L(st.dst).name;
+  renderReview();$('#review').hidden=false;
+}
+$('#recBtn').onclick=()=>recording?stopRecording():startRecording();
+
+/* ---------- review ---------- */
+const fmtShort=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function times(){return segs.map((g,i)=>{const est=Math.min(8,Math.max(1.5,g.orig.split(/\s+/).length*0.38));const start=Math.max(0,g.t-est);const next=segs[i+1];const end=Math.min(g.t+2.5,next?Math.max(next.t-Math.min(8,Math.max(1.5,next.orig.split(/\s+/).length*0.38)),g.t):g.t+2.5);return{start,end:Math.max(end,start+1)}})}
+function renderReview(){
+  const box=$('#lines');box.textContent='';
+  if(!segs.length){const e=document.createElement('div');e.className='empty';e.textContent='No speech was captured in this clip.';box.append(e);return}
+  const tm=times();
+  segs.forEach((g,i)=>{const row=document.createElement('div');row.className='ln';const t=document.createElement('time');t.textContent=fmtShort(tm[i].start);const d=document.createElement('div');
+    if(view!=='o'){const p=document.createElement('p');p.textContent=g.trans||'…';d.append(p)}
+    if(view!=='t'){const p=document.createElement('p');p.className=view==='o'?'':'o';p.textContent=g.orig;d.append(p)}
+    row.append(t,d);row.onclick=()=>{$('#clip').currentTime=tm[i].start;$('#clip').play().catch(()=>{})};box.append(row)});
+}
+document.querySelectorAll('.seg3 button').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('.seg3 button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderReview()});
+function download(url,name){const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove()}
+const stamp=()=>new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
+async function saveBlob(blob,name){
+  if(!blob){toast('Nothing to save');return}
+  if(window.AndroidFiles){
+    toast('Saving…');
+    if(!AndroidFiles.begin(name,blob.type||'application/octet-stream')){toast('Could not save');return}
+    const step=768*1024;
+    for(let i=0;i<blob.size;i+=step){
+      const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(blob.slice(i,i+step))});
+      if(!AndroidFiles.chunk(b64)){toast('Could not save');return}
+    }
+    toast(AndroidFiles.end()?'Saved to '+(blob.type.startsWith('video')?'Movies':'Download')+'/LiveTranslate':'Could not save');return;
+  }
+  const u=URL.createObjectURL(blob);download(u,name);setTimeout(()=>URL.revokeObjectURL(u),30000);
+}
+$('#saveBtn').onclick=()=>saveBlob(clipBlob,'translated-'+stamp()+'.'+clipExt);
+function srtTime(s){const ms=Math.round(s*1000),h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,sec=Math.floor(ms/1000)%60;return [h,m,sec].map(n=>String(n).padStart(2,'0')).join(':')+','+String(ms%1000).padStart(3,'0')}
+$('#srtBtn').onclick=()=>{if(!segs.length){toast('Nothing to export');return}const tm=times();const srt=segs.map((g,i)=>(i+1)+'\n'+srtTime(tm[i].start)+' --> '+srtTime(tm[i].end)+'\n'+(g.trans||g.orig)+'\n').join('\n');
+  saveBlob(new Blob([srt],{type:'text/plain'}),'translated-'+stamp()+'.srt')};
+$('#copyBtn').onclick=async()=>{const tm=times();const txt=segs.map((g,i)=>'['+fmtShort(tm[i].start)+'] '+g.orig+'\n        '+(g.trans||'')).join('\n');if(window.AndroidFiles){AndroidFiles.copy(txt);toast('Transcript copied');return}try{await navigator.clipboard.writeText(txt);toast('Transcript copied')}catch(e){toast('Copy was blocked')}};
+$('#backBtn').onclick=()=>{$('#clip').pause();$('#review').hidden=true};
+
+/* ---------- settings ---------- */
+const opts=sel=>LANGS.map(l=>'<option value="'+l.rec+'">'+l.name+'</option>').join('');
+$('#srcSel').innerHTML=opts();$('#dstSel').innerHTML=opts();
+function syncUI(){$('#srcSel').value=st.src;$('#dstSel').value=st.dst;$('#burnTog').checked=st.burn;$('#speakTog').checked=st.speak;
+  $('#burnBtn').setAttribute('aria-pressed',st.burn);$('#hint').textContent=st.burn?'Captions saved with video':'Captions shown live only';
+  $('#pSrc').textContent=L(st.src).tr.toUpperCase();$('#pDst').textContent=L(st.dst).tr.toUpperCase();renderPanel()}
+const openSheet=()=>{if(!recording){$('#sheet').hidden=false;$('#doneBtn').focus()}else toast('Stop recording to change languages')};
+$('#pairBtn').onclick=openSheet;$('#gearBtn').onclick=openSheet;
+$('#doneBtn').onclick=()=>$('#sheet').hidden=true;
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#sheet').hidden=true};
+const langChanged=()=>{save();syncUI();warmTranslator();if(!$('#start').hidden)return;restartRec()};
+$('#srcSel').onchange=e=>{st.src=e.target.value;langChanged()};
+$('#dstSel').onchange=e=>{st.dst=e.target.value;last={trans:'',at:0};langChanged()};
+$('#swapBtn').onclick=()=>{[st.src,st.dst]=[st.dst,st.src];last={trans:'',at:0};langChanged()};
+$('#burnTog').onchange=e=>{st.burn=e.target.checked;save();syncUI()};
+$('#speakTog').onchange=e=>{st.speak=e.target.checked;save()};
+$('#burnBtn').onclick=()=>{st.burn=!st.burn;save();syncUI();toast(st.burn?'Captions will be saved in the video':'Captions won\'t be saved in the video')};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&recording)toast('Keep this tab open while recording')});
+syncUI();
+}
+</script>
+</body>
+</html>
